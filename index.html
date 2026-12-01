@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>食评观察 · 商铺食品安全评论分析</title>
+<style>
+:root{
+  --bg:#f3f6fa;--card:#fff;--ink:#17283b;--muted:#64748b;
+  --line:#e1e8f0;--brand:#087e83;--soft:#e8f5f3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Microsoft YaHei",system-ui,sans-serif;line-height:1.7}
+header{background:#12373f;color:white;padding:34px 24px}
+.wrap{max-width:1160px;margin:auto}
+.brand{font-size:13px;letter-spacing:3px;color:#a5ded5}
+h1{font-size:30px;margin:8px 0}
+header p{margin:0;color:#cce0e3}
+main{padding:24px}
+.card{background:var(--card);border:1px solid var(--line);
+  border-radius:16px;padding:22px;margin-bottom:20px}
+.notice{background:#fff8e8;border:1px solid #eddfb5;
+  border-radius:12px;padding:14px 18px;font-size:14px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+h2{font-size:18px;margin:0 0 15px}
+h3{font-size:15px;margin:18px 0 8px}
+label{display:block;font-size:14px;margin:12px 0 6px}
+input,textarea,select,button{font:inherit}
+input[type=text],textarea,select{
+  width:100%;border:1px solid #cbd5e1;border-radius:9px;
+  padding:10px 12px;background:#fff;color:var(--ink)
+}
+textarea{resize:vertical;min-height:115px}
+button,.file-btn{
+  border:0;border-radius:9px;padding:10px 16px;
+  background:var(--brand);color:white;cursor:pointer;
+  display:inline-block;font-size:14px
+}
+button.secondary,.file-btn{background:#e9eff4;color:var(--ink)}
+button.danger{background:#fbeceb;color:#a42c2c}
+button:hover,.file-btn:hover{opacity:.88}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}
+.file-btn{margin:0}
+.small{font-size:13px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat{background:white;border:1px solid var(--line);
+  border-radius:14px;padding:17px}
+.stat strong{display:block;font-size:28px}
+.stat span{font-size:13px;color:var(--muted)}
+.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.result{background:#f5f9fc;border-radius:10px;padding:15px;margin-top:15px}
+.bar-row{margin:14px 0}
+.bar-label{display:flex;justify-content:space-between;font-size:14px}
+.track{background:#edf2f6;border-radius:10px;height:12px;margin-top:5px}
+.fill{height:12px;background:var(--brand);border-radius:10px}
+.table-wrap{overflow:auto;max-height:510px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);
+  vertical-align:top}
+th{background:#f6f9fc;position:sticky;top:0}
+td.comment{min-width:250px;max-width:390px;overflow-wrap:anywhere}
+.badge{display:inline-block;border-radius:6px;padding:2px 7px;
+  background:#edf1f5;font-size:12px}
+.badge.alert{background:#fff0e8;color:#a34818}
+.badge.good{background:#e7f5ef;color:#1a7150}
+#message{min-height:25px;margin:12px 0;color:#176d71;font-size:14px}
+details summary{cursor:pointer;font-weight:bold}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 20px 30px}
+@media(max-width:760px){
+ .grid,.toolbar{grid-template-columns:1fr}
+ .stats{grid-template-columns:1fr 1fr}
+ main{padding:15px}
+ header{padding:26px 18px}
+ h1{font-size:25px}
+ .card{padding:17px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">FOOD REVIEW OBSERVATORY</div>
+    <h1>食评观察</h1>
+    <p>从商铺评论中整理食品安全相关线索，让每条判断都有依据。</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="notice">
+    课程演示项目：采用规则词典与简单否定词处理，不是训练完成的机器学习模型。
+    分析的是评论中的表述，不是对商铺实际食品安全状况的鉴定。
+    示例评论和商铺名称均为虚构。
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>01 / 分析一条评论</h2>
+      <label for="shop">商铺名称</label>
+      <input id="shop" type="text" maxlength="80"
+        placeholder="例如：示例面馆A">
+      <label for="comment">评论内容</label>
+      <textarea id="comment" maxlength="2000"
+        placeholder="例如：面条味道不错，但是碗里发现了头发。"></textarea>
+      <div class="actions">
+        <button id="analyze">分析并加入列表</button>
+        <button id="example" class="secondary">填入示例</button>
+      </div>
+      <div id="singleResult" class="result" aria-live="polite">
+        分析后，这里会展示结果和命中依据。
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>02 / 批量导入与演示</h2>
+      <p class="small">
+        上传 UTF-8 编码的 CSV，表头必须包含 shop、comment。
+        支持带引号、逗号和换行的字段。单次最多 2000 条，
+        文件不超过 2 MB。结果仅保留在当前页面，刷新后清空。
+      </p>
+      <div class="actions">
+        <label class="file-btn">
+          导入 CSV
+          <input id="file" type="file" accept=".csv,text/csv" hidden>
+        </label>
+        <button id="loadDemo" class="secondary">载入12条虚构示例</button>
+        <button id="template" class="secondary">下载CSV模板</button>
+      </div>
+      <h3>识别范围</h3>
+      <p class="small">
+        食材新鲜度、环境卫生、食品异物、加工熟度。
+        “服务慢”“价格贵”等表述不会单独判为食品安全问题。
+      </p>
+      <h3>使用建议</h3>
+      <p class="small">
+        可尝试输入“发现头发”“没有发现头发”“价格太贵”，
+        观察不同结果。复杂否定、讽刺和隐含表达仍需人工复核。
+      </p>
+    </section>
+  </div>
+
+  <section class="stats" aria-label="当前筛选结果统计">
+    <div class="stat"><strong id="countAll">0</strong><span>评论总数</span></div>
+    <div class="stat"><strong id="countIssue">0</strong><span>问题线索评论</span></div>
+    <div class="stat"><strong id="countPositive">0</strong><span>正向相关表述评论</span></div>
+    <div class="stat"><strong id="countOther">0</strong><span>其他或待复核评论</span></div>
+  </section>
+
+  <div id="message" role="status" aria-live="polite"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>03 / 问题线索分布</h2>
+      <p class="small">
+        随筛选条件更新。一条评论可以涉及多个类别，因此类别数量之和可能大于问题评论数。
+      </p>
+      <div id="bars"></div>
+    </section>
+    <section class="card">
+      <h2>04 / 筛选与导出</h2>
+      <div class="toolbar">
+        <div>
+          <label for="shopFilter">按商铺</label>
+          <select id="shopFilter"><option value="">全部商铺</option></select>
+        </div>
+        <div>
+          <label for="statusFilter">按分析结果</label>
+          <select id="statusFilter">
+            <option value="">全部结果</option>
+            <option>存在问题线索</option>
+            <option>正向相关表述</option>
+            <option>涉及主题待复核</option>
+            <option>未识别到相关线索</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="export">导出当前筛选结果</button>
+        <button id="clear" class="danger">清空全部数据</button>
+      </div>
+      <p class="small">
+        不计算“商铺安全评分”，避免将少量主观评论直接等同于真实风险。
+      </p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>05 / 评论明细与判断依据</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>商铺</th><th>评论</th><th>分析结果</th>
+            <th>问题类别</th><th>命中依据</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="empty" class="small">还没有数据，请输入评论或载入虚构示例。</p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>方法说明与局限</summary>
+      <p class="small">
+        流程：输入文本 → 清理空白 → 词典匹配 →
+        简单否定检查 → 多类别归纳 → 统计与展示。
+        对“没有发现头发”等简单否定，跳过对应问题词；
+        对“不新鲜”“不干净”等词组设置明确的问题规则。
+        这不是通用语言理解，不能可靠处理复杂转折、跨句指代、
+        反讽或所有否定结构。未命中问题词也不等于安全。
+      </p>
+      <p class="small">
+        不提供准确率、置信概率或实证结论：项目未使用真实标注数据集开展评估。
+        上传文本仅在当前浏览器内处理，没有服务器接口和外部脚本。
+      </p>
+    </details>
+  </section>
+</main>
+
+<footer>食评观察 · AI＋食品课程作品 · v1.0</footer>
+
+<script>
+"use strict";
+
+// 规则词典：用于课程演示，可按实际标注数据继续完善。
+const RULES = [
+  {
+    name: "食材新鲜度",
+    bad: ["不太新鲜","不新鲜","不是很新鲜","不够新鲜",
+      "变质","发霉","馊味","酸臭","腐烂","过期","臭味"],
+    good: ["新鲜","没有变质","没有发霉","没有异味"],
+    topic: ["食材","新鲜","保质期","变质","发霉"]
+  },
+  {
+    name: "环境卫生",
+    bad: ["不太干净","不干净","不够干净","不是很干净",
+      "不卫生","脏乱","油污","蟑螂","老鼠","苍蝇","餐具很脏"],
+    good: ["干净","卫生整洁","餐具洁净"],
+    topic: ["卫生","餐具","后厨","环境"]
+  },
+  {
+    name: "食品异物",
+    bad: ["异物","头发","虫子","钢丝","塑料碎片","玻璃碎片"],
+    good: ["没有异物","未发现异物","没有发现异物"],
+    topic: ["异物"]
+  },
+  {
+    name: "加工熟度",
+    bad: ["没熟","未熟","没煮熟","没烤熟","没蒸熟",
+      "没有熟透","未熟透","夹生","生肉"],
+    good: ["熟透","煮熟了","烤熟了","没有夹生"],
+    topic: ["熟度","火候","熟透","夹生"]
+  }
+];
+
+const DEMO = [
+  ["示例面馆A","面条味道不错，但是碗里发现了头发。"],
+  ["示例面馆A","餐具干净，食材也很新鲜。"],
+  ["示例面馆A","价格有点贵，上菜也慢。"],
+  ["示例快餐B","鸡肉里面没熟，希望店家检查。"],
+  ["示例快餐B","米饭夹生，餐盒里还有塑料碎片。"],
+  ["示例快餐B","没有发现异物，餐具也干净。"],
+  ["示例烘焙C","面包表面发霉了。"],
+  ["示例烘焙C","面包新鲜，包装也不错。"],
+  ["示例烘焙C","食材是否新鲜，看不出来。"],
+  ["示例小吃D","后厨脏乱，还看到了蟑螂。"],
+  ["示例小吃D","食材不新鲜，餐具也不干净。"],
+  ["示例小吃D","环境卫生一般，还需要再观察。"]
+];
+
+const $ = id => document.getElementById(id);
+let records = [];
+
+// 只检查紧邻关键词之前的简单否定，不能替代完整的语义分析。
+function isNegated(text, index) {
+  const prefix = text.slice(Math.max(0, index - 10), index);
+  return /(?:没有|并无|未见|未发现|没有发现|没发现|不存在|无|并非|不是|不)(?:任何|明显|出现|发现|看到|看见|的|很|太|够|再|了|有)*$/.test(prefix);
+}
+
+function hasActiveMatch(text, word) {
+  let start = 0;
+  while (start <= text.length) {
+    const index = text.indexOf(word, start);
+    if (index < 0) return false;
+    if (!isNegated(text, index)) return true;
+    start = index + Math.max(word.length, 1);
+  }
+  return false;
+}
+
+function analyze(text) {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  const issues = [];
+  const positive = [];
+  let related = false;
+
+  for (const rule of RULES) {
+    const bad = rule.bad.filter(word => hasActiveMatch(cleaned, word));
+    const good = rule.good.filter(word => hasActiveMatch(cleaned, word));
+    if (bad.length) issues.push({category: rule.name, words: bad});
+    if (!bad.length && good.length) {
+      positive.push({category: rule.name, words: good});
+    }
+    if (rule.topic.some(word => cleaned.includes(word)) ||
+        bad.length || good.length) related = true;
+  }
+
+  let status = "未识别到相关线索";
+  if (issues.length) status = "存在问题线索";
+  else if (positive.length) status = "正向相关表述";
+  else if (related) status = "涉及主题待复核";
+
+  const evidence = issues.length
+    ? issues.map(item => item.category + "：" + item.words.join("、")).join("；")
+    : positive.length
+      ? positive.map(item => item.category + "：" + item.words.join("、")).join("；")
+      : related
+        ? "涉及相关主题，但未形成明确的规则判断，请人工复核。"
+        : "当前词典未命中明确线索；这不代表已证明安全。";
+
+  return {
+    status,
+    categories: issues.map(item => item.category),
+    evidence
+  };
+}
+
+function makeRecord(shop, comment) {
+  return {
+    shop: shop.trim() || "未命名商铺",
+    comment: comment.trim(),
+    ...analyze(comment)
+  };
+}
+
+function message(text) {
+  $("message").textContent = text;
+}
+
+function addRecords(items) {
+  const keys = new Set(records.map(item =>
+    JSON.stringify([item.shop, item.comment])));
+  let added = 0;
+  for (const item of items) {
+    const key = JSON.stringify([item.shop, item.comment]);
+    if (!keys.has(key)) {
+      records.push(item);
+      keys.add(key);
+      added++;
+    }
+  }
+  refreshShopOptions();
+  render();
+  message("新增 " + added + " 条；重复评论已跳过。当前共 " +
+    records.length + " 条。");
+}
+
+function refreshShopOptions() {
+  const select = $("shopFilter");
+  const previous = select.value;
+  select.replaceChildren(new Option("全部商铺", ""));
+  const shops = [...new Set(records.map(item => item.shop))];
+  shops.sort((a,b) => a.localeCompare(b, "zh-CN"));
+  shops.forEach(shop => select.add(new Option(shop, shop)));
+  if (shops.includes(previous)) select.value = previous;
+}
+
+function visibleRecords() {
+  return records.filter(item =>
+    (!$("shopFilter").value || item.shop === $("shopFilter").value) &&
+    (!$("statusFilter").value || item.status === $("statusFilter").value));
+}
+
+function cell(row, text, className) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  if (className) td.className = className;
+  row.appendChild(td);
+  return td;
+}
+
+function render() {
+  const visible = visibleRecords();
+  const issues = visible.filter(item => item.categories.length).length;
+  const positive = visible.filter(item =>
+    item.status === "正向相关表述").length;
+
+  $("countAll").textContent = visible.length;
+  $("countIssue").textContent = issues;
+  $("countPositive").textContent = positive;
+  $("countOther").textContent = visible.length - issues - positive;
+
+  const bars = $("bars");
+  bars.replaceChildren();
+  for (const rule of RULES) {
+    const n = visible.filter(item =>
+      item.categories.includes(rule.name)).length;
+    const row = document.createElement("div");
+    row.className = "bar-row";
+    const label = document.createElement("div");
+    label.className = "bar-label";
+    const name = document.createElement("span");
+    name.textContent = rule.name;
+    const number = document.createElement("span");
+    number.textContent = n + " 条";
+    label.append(name, number);
+    const track = document.createElement("div");
+    track.className = "track";
+    const fill = document.createElement("div");
+    fill.className = "fill";
+    fill.style.width = (visible.length ? n / visible.length * 100 : 0) + "%";
+    track.appendChild(fill);
+    row.append(label, track);
+    bars.appendChild(row);
+  }
+
+  const body = $("rows");
+  body.replaceChildren();
+  for (const item of visible) {
+    const row = document.createElement("tr");
+    cell(row, item.shop);
+    cell(row, item.comment, "comment");
+    const statusCell = cell(row, "");
+    const badge = document.createElement("span");
+    badge.className = "badge" +
+      (item.categories.length ? " alert" :
+       item.status === "正向相关表述" ? " good" : "");
+    badge.textContent = item.status;
+    statusCell.appendChild(badge);
+    cell(row, item.categories.join("、") || "—");
+    cell(row, item.evidence);
+    body.appendChild(row);
+  }
+  $("empty").hidden = visible.length > 0;
+  $("empty").textContent = records.length
+    ? "当前筛选条件下没有评论。"
+    : "还没有数据，请输入评论或载入虚构示例。";
+}
+
+// CSV解析：保留引号内逗号、换行，并处理双引号转义。
+function parseCSV(source) {
+  const text = source.replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [], field = "", quoted = false, afterQuote = false;
+
+  function endField() {
+    row.push(field);
+    field = "";
+    afterQuote = false;
+  }
+  function endRow() {
+    endField();
+    if (row.some(value => value.trim() !== "")) rows.push(row);
+    row = [];
+  }
+
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          quoted = false;
+          afterQuote = true;
+        }
+      } else {
+        field += c;
+      }
+      continue;
+    }
+    if (afterQuote && c !== "," && c !== "\r" && c !== "\n") {
+      throw new Error("CSV引号结束后存在非法字符。");
+    }
+    if (c === '"') {
+      if (field !== "") throw new Error("CSV字段引号格式不正确。");
+      quoted = true;
+    } else if (c === ",") {
+      endField();
+    } else if (c === "\r" || c === "\n") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      endRow();
+    } else {
+      field += c;
+    }
+  }
+  if (quoted) throw new Error("CSV存在未闭合的双引号。");
+  endRow();
+  return rows;
+}
+
+// 防止导出文本在电子表格中被直接解释为公式。
+function csvField(value) {
+  let text = String(value);
+  if (/^[\s\u0000-\u001f]*[=+\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function downloadCSV(filename, rows) {
+  const content = "\uFEFF" +
+    rows.map(row => row.map(csvField).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([content],
+    {type:"text/csv;charset=utf-8"}));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$("analyze").addEventListener("click", () => {
+  const text = $("comment").value.trim();
+  if (!text) {
+    message("请先输入评论。");
+    $("comment").focus();
+    return;
+  }
+  const item = makeRecord($("shop").value, text);
+  $("singleResult").textContent = item.status + "｜" + item.evidence;
+  addRecords([item]);
+});
+
+$("example").addEventListener("click", () => {
+  $("shop").value = "示例面馆A";
+  $("comment").value = "面条味道不错，但是碗里发现了头发。";
+});
+
+$("loadDemo").addEventListener("click", () => {
+  addRecords(DEMO.map(([shop, text]) => makeRecord(shop, text)));
+});
+
+$("template").addEventListener("click", () => {
+  downloadCSV("评论导入模板.csv", [
+    ["shop","comment"],
+    ["示例商铺A","餐具干净，食材新鲜。"],
+    ["示例商铺B","米饭夹生。"]
+  ]);
+});
+
+$("file").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 2 * 1024 * 1024) {
+      throw new Error("文件超过2 MB，请拆分后导入。");
+    }
+    const text = new TextDecoder("utf-8", {fatal:true})
+      .decode(await file.arrayBuffer());
+    const rows = parseCSV(text);
+    if (!rows.length) throw new Error("CSV文件为空。");
+
+    const header = rows[0].map(value => value.trim().toLowerCase());
+    if (new Set(header).size !== header.length) {
+      throw new Error("CSV表头存在重复列名。");
+    }
+    const si = header.indexOf("shop");
+    const ci = header.indexOf("comment");
+    if (si < 0 || ci < 0) {
+      throw new Error("表头必须包含shop和comment，请先下载模板。");
+    }
+    if (rows.length - 1 > 2000) {
+      throw new Error("单次最多导入2000条评论。");
+    }
+
+    const imported = [];
+    let skipped = 0;
+    for (const row of rows.slice(1)) {
+      if (row.length !== header.length) {
+        throw new Error("存在列数不一致的记录，请检查CSV格式。");
+      }
+      const shop = row[si].trim();
+      const comment = row[ci].trim();
+      if (!comment) { skipped++; continue; }
+      if (shop.length > 80 || comment.length > 2000) {
+        throw new Error("商铺名称限80字，单条评论限2000字。");
+      }
+      imported.push(makeRecord(shop, comment));
+    }
+    addRecords(imported);
+    message($("message").textContent + " 空评论跳过 " + skipped + " 条。");
+  } catch (error) {
+    message("导入失败：" + error.message);
+  } finally {
+    event.target.value = "";
+  }
+});
+
+$("export").addEventListener("click", () => {
+  const data = visibleRecords();
+  if (!data.length) {
+    message("当前没有可导出的结果。");
+    return;
+  }
+  downloadCSV("食品安全评论分析结果.csv", [
+    ["shop","comment","status","categories","evidence"],
+    ...data.map(item => [
+      item.shop,item.comment,item.status,
+      item.categories.join("、"),item.evidence
+    ])
+  ]);
+  message("已导出当前筛选结果，共 " + data.length + " 条。");
+});
+
+$("clear").addEventListener("click", () => {
+  if (!records.length) return;
+  if (!window.confirm("确定清空当前页面的全部评论吗？")) return;
+  records = [];
+  $("statusFilter").value = "";
+  refreshShopOptions();
+  $("singleResult").textContent = "分析后，这里会展示结果和命中依据。";
+  render();
+  message("数据已清空。");
+});
+
+$("shopFilter").addEventListener("change", render);
+$("statusFilter").addEventListener("change", render);
+render();
+</script>
+</body>
+</html>
